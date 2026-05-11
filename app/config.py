@@ -44,8 +44,9 @@ class Settings(BaseSettings):
     chunk_overlap: int = 100
 
     # MCP 服务配置
-    mcp_cls_transport: str = "streamable-http"
-    mcp_cls_url: str = "http://localhost:8003/mcp"
+    # transport 类型: sse (腾讯云官方), streamable-http (本地服务), stdio (本地进程)
+    mcp_cls_transport: str = "sse"
+    mcp_cls_url: str = "https://mcp-api.tencent-cloud.com/sse/fc669fbed7e6f0de"
     mcp_monitor_transport: str = "streamable-http"
     mcp_monitor_url: str = "http://localhost:8004/mcp"
 
