@@ -80,6 +80,7 @@ class VectorStoreManager:
 
             # LangChain Milvus 的 add_documents 会自动调用 embedding_function
             # 并进行批量处理，性能更好
+            # 这里的 add_documents属于是langchain 原生的方法，顶层的属于是VectorStoreManager 自己的方法
             result_ids = self.vector_store.add_documents(documents, ids=ids)
 
             elapsed = time.time() - start_time

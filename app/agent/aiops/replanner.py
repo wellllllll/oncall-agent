@@ -160,11 +160,7 @@ async def replanner(state: PlanExecuteState) -> Dict[str, Any]:
         tools_description = "无法获取工具列表"
 
     # 创建 LLM
-    llm = ChatQwen(
-        model=config.rag_model,
-        api_key=config.dashscope_api_key,
-        temperature=0
-    )
+    llm = llm_factory.create_chat_model(temperature=0)
 
     # 格式化已执行的步骤
     steps_summary = "\n".join([

@@ -36,7 +36,7 @@ class DashScopeEmbeddings(Embeddings):
         
         self.client = OpenAI(
             api_key=api_key,
-            base_url=config.dashscope_api_base
+            base_url=config.dashscope_embedding_api_base
         )
         self.model = model
         self.dimensions = dimensions
