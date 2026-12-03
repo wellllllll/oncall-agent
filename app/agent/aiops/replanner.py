@@ -9,7 +9,6 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 from loguru import logger
 
-from app.config import config
 from app.core.llm_factory import llm_factory
 from app.tools import get_current_time, retrieve_knowledge
 from app.agent.mcp_client import get_mcp_client_with_retry
@@ -131,7 +130,6 @@ async def replanner(state: PlanExecuteState) -> Dict[str, Any]:
     if len(past_steps) >= MAX_STEPS:
         logger.warning(f"已执行 {len(past_steps)} 个步骤，超过最大限制 {MAX_STEPS}，强制生成最终响应")
         llm = llm_factory.create_chat_model(
-            model=config.dashscope_model,
             temperature=0,
             streaming=False
         )

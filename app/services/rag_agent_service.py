@@ -18,7 +18,6 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES, add_messages
 from loguru import logger
 from typing_extensions import TypedDict
 
-from app.config import config
 from app.core.llm_factory import llm_factory
 from app.tools import get_current_time, retrieve_knowledge
 from app.agent.mcp_client import get_mcp_client_with_retry
@@ -78,15 +77,8 @@ class RagAgentService:
         Args:
             streaming: 是否启用流式输出，默认为 True
         """
-        self.model_name = config.dashscope_model
         self.streaming = streaming
         self.system_prompt = self._build_system_prompt()
-
-        self.model = llm_factory.create_chat_model(
-            model=self.model_name,
-            temperature=0.7,
-            streaming=streaming,
-        )
 
         # 定义基础工具
         self.tools = [retrieve_knowledge, get_current_time]
@@ -101,12 +93,12 @@ class RagAgentService:
         self.agent = None
         self._agent_initialized = False
 
-        logger.info(f"RAG Agent 服务初始化完成 (ChatOpenAI), model={self.model_name}, streaming={streaming}")
-
     async def _initialize_agent(self):
         """异步初始化 Agent（包括 MCP 工具）"""
         if self._agent_initialized:
             return
+
+        model = llm_factory.create_chat_model(streaming=self.streaming)
 
         # 使用全局 MCP 客户端管理器（带重试拦截器）
         mcp_client = await get_mcp_client_with_retry()
@@ -122,12 +114,13 @@ class RagAgentService:
         all_tools = self.tools + self.mcp_tools
 
         self.agent = create_agent(
-            self.model,
+            model,
             tools=all_tools,
             checkpointer=self.checkpointer,
         )
 
         self._agent_initialized = True
+        logger.info(f"RAG Agent 初始化完成, model={model.model_name}, streaming={self.streaming}")
 
         if all_tools:
             tool_names = [tool.name if hasattr(tool, "name") else str(tool) for tool in all_tools]
@@ -208,7 +201,7 @@ class RagAgentService:
             messages_result = result.get("messages", [])
             if messages_result:
                 last_message = messages_result[-1]
-                answer = last_message.content if hasattr(last_message, 'content') else str(last_message)
+                answer = str(last_message.text)
 
                 # 记录工具调用
                 if hasattr(last_message, "tool_calls") and last_message.tool_calls:
@@ -272,26 +265,13 @@ class RagAgentService:
                 message_type = type(token).__name__
 
                 if message_type in ("AIMessage", "AIMessageChunk"):
-                    # 标准 ChatOpenAI 内容格式
-                    content = getattr(token, 'content', '')
-                    if content and isinstance(content, str):
+                    content = str(token.text)
+                    if content:
                         yield {
                             "type": "content",
                             "data": content,
                             "node": node_name
                         }
-                    # 处理 content_blocks 格式（部分模型支持）
-                    content_blocks = getattr(token, 'content_blocks', None)
-                    if content_blocks and isinstance(content_blocks, list):
-                        for block in content_blocks:
-                            if isinstance(block, dict) and block.get('type') == 'text':
-                                text_content = block.get('text', '')
-                                if text_content:
-                                    yield {
-                                        "type": "content",
-                                        "data": text_content,
-                                        "node": node_name
-                                    }
 
             logger.info(f"[会话 {session_id}] RAG Agent 查询完成（流式）")
             yield {"type": "complete"}
@@ -344,7 +324,7 @@ class RagAgentService:
                     continue
 
                 role = "user" if isinstance(msg, HumanMessage) else "assistant"
-                content = msg.content if hasattr(msg, 'content') else str(msg)
+                content = str(msg.text)
 
                 # 提取时间戳（如果有的话）
                 timestamp = getattr(msg, 'timestamp', None)

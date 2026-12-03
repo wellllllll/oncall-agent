@@ -8,7 +8,6 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.prebuilt import ToolNode
 from loguru import logger
 
-from app.config import config
 from app.core.llm_factory import llm_factory
 from app.tools import get_current_time, retrieve_knowledge
 from app.agent.mcp_client import get_mcp_client_with_retry
@@ -51,7 +50,6 @@ async def executor(state: PlanExecuteState) -> Dict[str, Any]:
 
         # 创建 LLM（绑定工具）
         llm = llm_factory.create_chat_model(
-            model=config.dashscope_model,
             temperature=0,
             streaming=False
         )
@@ -93,11 +91,11 @@ async def executor(state: PlanExecuteState) -> Dict[str, Any]:
             # 第三步：将工具结果返回给 LLM 生成最终答案
             messages.extend(tool_messages["messages"])
             final_response = await llm_with_tools.ainvoke(messages)
-            result = final_response.content if hasattr(final_response, 'content') else str(final_response)
+            result = str(final_response.text)
         else:
             # 没有工具调用，直接使用 LLM 的输出
             logger.info("LLM 未调用工具，直接返回结果")
-            result = llm_response.content if hasattr(llm_response, 'content') else str(llm_response)
+            result = str(llm_response.text)
 
         logger.info(f"步骤执行完成，结果长度: {len(result)}")
 

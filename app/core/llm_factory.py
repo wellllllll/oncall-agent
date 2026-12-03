@@ -1,14 +1,4 @@
-"""LLM 工厂类
-
-使用 LangChain ChatOpenAI 通过 OpenAI 兼容模式调用阿里云 DashScope
-这种方式便于后续切换到其他支持 OpenAI API 的模型提供商
-
-支持的模型提供商（只需修改 base_url 和 api_key）：
-- 阿里云 DashScope: https://dashscope.aliyuncs.com/compatible-mode/v1
-- OpenAI: https://api.openai.com/v1
-- Azure OpenAI: https://{resource}.openai.azure.com
-- 其他兼容 OpenAI API 的服务
-"""
+"""对话模型工厂，支持 OpenAI Responses API 和现有兼容端点。"""
 
 from langchain_openai import ChatOpenAI
 from app.config import config
@@ -16,7 +6,7 @@ from loguru import logger
 
 
 class LLMFactory:
-    """LLM 工厂类 - 使用 OpenAI 兼容模式"""
+    """创建 OpenAI Responses 或 OpenAI 兼容的对话客户端。"""
 
     # 阿里云 DashScope OpenAI 兼容模式 URL
     DASHSCOPE_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -29,6 +19,32 @@ class LLMFactory:
         base_url: str | None = None,
         api_key: str | None = None,
     ) -> ChatOpenAI:
+        if config.chat_provider == "deepseek" and base_url is None and api_key is None:
+            key = config.deepseek_api_key.strip()
+            if not key:
+                raise ValueError("请在 .env.local 中配置 DEEPSEEK_API_KEY，然后重启 Web 服务")
+            return ChatOpenAI(
+                model=model or config.deepseek_chat_model,
+                base_url="https://api.deepseek.com",
+                api_key=key,
+                temperature=temperature,
+                streaming=streaming,
+                use_responses_api=True,
+                reasoning={"effort": "none"},
+            )
+
+        if config.openai_api_key and base_url is None and api_key is None:
+            return ChatOpenAI(
+                model=model or config.openai_chat_model,
+                base_url="https://api.openai.com/v1",
+                api_key=config.openai_api_key,
+                streaming=streaming,
+                use_responses_api=True,
+                reasoning={"effort": "medium"},
+                store=False,
+                include=["reasoning.encrypted_content"],
+            )
+
         model = model or config.dashscope_model
         base_url = base_url or config.dashscope_api_base
         api_key = api_key or config.dashscope_api_key
